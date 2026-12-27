@@ -38,6 +38,13 @@ class MLTests(unittest.IsolatedAsyncioTestCase):
             self.assertAlmostEqual(result["prob_eligible"], expected, places=6)
             self.assertAlmostEqual(result["prob_not_eligible"], 1 - expected, places=6)
 
+    async def test_web_and_flutter_encode_the_same_intents(self):
+        for intent in ("HOME_IMPROVEMENT", "DEBT_CONSOLIDATION"):
+            web = await self.call("predict", dict(LOAN, loan_intent=intent))
+            mobile = await self.call("predict", dict(LOAN, loan_intent=intent.replace("_", "")))
+            self.assertEqual(web.status_code, 200)
+            self.assertEqual(web.json(), mobile.json())
+
     async def test_analysis_uses_local_data_and_matches_reader_format(self):
         result = await self.call("analyse", dict(LOAN, name="Applicant X", creditScore="740"))
         self.assertEqual(result.status_code, 200)

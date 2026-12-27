@@ -64,7 +64,9 @@ def predict(data: Loan):
                data.loan_int_rate, data.loan_percent_income, data.cred_hist_len]
     features = list((numeric - scaler.mean_) / scaler.scale_)
     features.extend(int(data.ownership == label) for label in ("OTHER", "OWN", "RENT"))
-    features.extend(int(data.loan_intent == label) for label in (
+    # Web and stored applications use underscores; Flutter sends compact labels.
+    intent = data.loan_intent.replace("_", "")
+    features.extend(int(intent == label) for label in (
         "EDUCATION", "MEDICAL", "PERSONAL", "VENTURE", "HOMEIMPROVEMENT", "DEBTCONSOLIDATION",
     ))
     eligible, ineligible = model.predict_proba([features])[0]
