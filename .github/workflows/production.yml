@@ -3,8 +3,10 @@ name: ServoLend CI/CD
 on:
   pull_request:
     branches: [main]
+    paths-ignore: ['apps/mobile/**', 'research/**', '**/*.md']
   push:
     branches: [main]
+    paths-ignore: ['apps/mobile/**', 'research/**', '**/*.md']
   workflow_dispatch:
 
 permissions:
@@ -18,24 +20,21 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            client/package-lock.json
-            server/package-lock.json
-      - run: npm ci --prefix client
-      - run: npm ci --prefix server
-      - run: npm test --prefix server -- --runInBand --silent
-      - run: npm run build --prefix client
+          cache: pnpm
       - uses: actions/setup-python@v6
         with:
-          python-version-file: .python-version
+          python-version-file: apps/ml/.python-version
           cache: pip
-          cache-dependency-path: requirements.txt
-      - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+          cache-dependency-path: apps/ml/requirements*.txt
+      - run: pnpm install --frozen-lockfile
+      - run: python -m pip install -r apps/ml/requirements-dev.txt
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
 
   production:
     needs: check
@@ -45,34 +44,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check deployment credentials
-        id: credentials
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          if [[ -z "$VERCEL_TOKEN" ]]; then
-            echo "::warning::Production skipped: add VERCEL_TOKEN to vercel-production, then rerun."
-            echo "No deployment: missing VERCEL_TOKEN." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v5
-        if: steps.credentials.outputs.available == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v5
-        if: steps.credentials.outputs.available == 'true'
         with:
           node-version: 24
           package-manager-cache: false
       - name: Deploy tested revision
-        if: steps.credentials.outputs.available == 'true'
         env:
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          : "${VERCEL_TOKEN:?Missing deployment token in vercel-production}"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           npx --yes vercel@65.2.0 deploy --prod --yes --token "$VERCEL_TOKEN" --env "DEPLOY_REVISION=$GITHUB_SHA"
           node .github/smoke.mjs "$GITHUB_SHA"

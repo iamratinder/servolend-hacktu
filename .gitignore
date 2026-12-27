@@ -1,5 +1,14 @@
-client_mobile/servolend_ai/lib/firebase_options.dart
+apps/mobile/lib/firebase_options.dart
 .vercel
 .env*
+!.env.example
 .venv/
 __pycache__/
+node_modules/
+.next/
+.turbo/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+*.log
+uploads/

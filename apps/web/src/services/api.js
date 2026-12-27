@@ -1,0 +1,87 @@
+const BASE_URL = '/api';
+const CHUNK_SIZE = 4 * 1024 * 1024;
+
+const handleResponse = async (response) => {
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || error.message || 'API request failed');
+  }
+  return response.json();
+};
+
+export const api = {
+  get: async (endpoint) => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    return handleResponse(response);
+  },
+
+  getAllUsers: async () => {
+    const response = await fetch(`${BASE_URL}/user/list`, {
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    return handleResponse(response);
+  },
+
+  post: async (endpoint, data) => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  put: async (endpoint, data) => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  delete: async (endpoint) => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    return handleResponse(response);
+  },
+  // Upload document
+  uploadDocument: async (documentType, file) => {
+    // Keep each multipart request below Vercel's 4.5 MB function limit.
+    if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('Invalid file size');
+    let result;
+    for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
+      const body = new FormData();
+      body.append('file', file.slice(offset, offset + CHUNK_SIZE, file.type), file.name);
+      body.append('documentType', documentType);
+      body.append('size', file.size);
+      body.append('offset', offset);
+      if (offset) body.append('uploadId', result.uploadId);
+      result = await handleResponse(await fetch(`${BASE_URL}/user/documents/upload`, {
+        method: 'POST',
+        credentials: 'include',
+        body,
+      }));
+    }
+    return result;
+  },
+};

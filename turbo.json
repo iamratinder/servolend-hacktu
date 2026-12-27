@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["GOOGLE_CLIENT_ID", "CLIENT_URL"],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "typecheck": { "outputs": [] },
+    "test": {
+      "cache": false,
+      "passThroughEnv": ["DYLD_LIBRARY_PATH", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["DYLD_LIBRARY_PATH", "PORT"]
+    }
+  }
+}

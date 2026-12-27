@@ -1,0 +1,16 @@
+{
+  "name": "servolend",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": { "node": ">=24 <27" },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "start": "pnpm --filter @servolend/web start"
+  },
+  "devDependencies": {
+    "turbo": "2.11.17"
+  }
+}

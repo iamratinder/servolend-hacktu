@@ -1,0 +1,7 @@
+packages:
+  - apps/web
+  - apps/ml
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
