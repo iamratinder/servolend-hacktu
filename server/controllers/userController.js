@@ -1,7 +1,6 @@
 // server/controllers/userController.js
 const User = require('../models/User');
-const fs = require('fs').promises;
-const path = require('path');
+const DocumentFile = require('../models/DocumentFile');
 
 exports.getProfile = async (req, res) => {
   try {
@@ -159,90 +158,98 @@ exports.updateDocument = async (req, res) => {
   }
 };
 
-exports.uploadDocument = async (req, res) => {
+const CHUNK_SIZE = 4 * 1024 * 1024;
+const documentTypes = ['PAN_CARD', 'AADHAR_CARD', 'INCOME_PROOF', 'BANK_STATEMENT'];
+
+exports.uploadDocument = async (req, res, next) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+    const { documentType: name, uploadId } = req.body;
+    if (!req.file || !documentTypes.includes(name)) {
+      return res.status(400).json({ error: 'File and valid document type required' });
+    }
+    const offset = Number(req.body.offset ?? 0);
+    const size = Number(req.body.size ?? req.file.size);
+    if (!Number.isInteger(size) || size <= 0 || size > 10 * 1024 * 1024 ||
+        !Number.isInteger(offset) || offset < 0 || offset >= size || offset % CHUNK_SIZE ||
+        req.file.size !== Math.min(CHUNK_SIZE, size - offset)) {
+      return res.status(400).json({ error: 'Invalid upload size or offset' });
     }
 
-    const user = await User.findById(req.user.userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+    const owner = req.user.userId;
+    const metadata = {
+      owner, name, size, originalName: req.file.originalname, mimeType: req.file.mimetype,
+    };
+    let file;
+    if (!offset) {
+      file = await DocumentFile.create({
+        ...metadata,
+        chunks: [req.file.buffer],
+        received: req.file.size,
+        expiresAt: new Date(Date.now() + 3600000),
+      });
+    } else {
+      if (typeof uploadId !== 'string' || !/^[a-f\d]{24}$/i.test(uploadId)) {
+        return res.status(400).json({ error: 'Invalid upload ID' });
+      }
+      // Check the owner and offset atomically so retries cannot append twice.
+      file = await DocumentFile.findOneAndUpdate(
+        { _id: uploadId, ...metadata, received: offset, expiresAt: { $gt: new Date() } },
+        { $push: { chunks: req.file.buffer }, $inc: { received: req.file.size } },
+        { new: true, projection: { chunks: 0 } }
+      );
+      if (!file) return res.status(409).json({ error: 'Upload expired or out of order' });
     }
+    if (file.received < size) return res.status(202).json({ uploadId: file._id });
 
-    const documentType = req.body.documentType;
-    if (!documentType) {
-      return res.status(400).json({ error: 'Document type is required' });
-    }
-
-    // Create uploads directory if it doesn't exist
-    const uploadDir = 'uploads/documents';
-    await fs.mkdir(uploadDir, { recursive: true });
-
-    // Generate unique filename
-    const fileExt = path.extname(req.file.originalname);
-    const uniqueFilename = `${documentType}-${Date.now()}${fileExt}`;
-    const filePath = path.join(uploadDir, uniqueFilename);
-
-    // Move file to permanent location
-    await fs.rename(req.file.path, filePath);
-
-    // Update or add document record
-    let docIndex = user.documents.findIndex(d => d.name === documentType);
+    const user = await User.findById(owner);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const index = user.documents.findIndex(d => d.name === name);
+    const previous = user.documents[index]?.fileId;
     const docData = {
-      name: documentType,
+      name, size,
       status: 'PENDING',
       uploadDate: new Date(),
-      filePath: filePath,
-      originalName: req.file.originalname,
-      mimeType: req.file.mimetype,
-      size: req.file.size
+      fileId: file._id,
+      originalName: file.originalName,
+      mimeType: file.mimeType,
     };
+    if (index === -1) user.documents.push(docData);
+    else user.documents[index] = docData;
 
-    if (docIndex !== -1) {
-      // Delete old file if it exists
-      if (user.documents[docIndex].filePath) {
-        await fs.unlink(user.documents[docIndex].filePath).catch(console.error);
-      }
-      user.documents[docIndex] = docData;
-    } else {
-      user.documents.push(docData);
+    await DocumentFile.updateOne({ _id: file._id, owner }, { $unset: { expiresAt: 1 } });
+    try {
+      await user.save();
+    } catch (error) {
+      await DocumentFile.deleteOne({ _id: file._id, owner });
+      throw error;
     }
-
-    await user.save();
-    res.json({
-      message: 'Document uploaded successfully',
-      document: docData
-    });
+    if (previous) await DocumentFile.deleteOne({ _id: previous, owner });
+    res.json({ message: 'Document uploaded successfully', document: docData });
   } catch (error) {
-    console.error('Document upload error:', error);
-    // Clean up uploaded file if there was an error
-    if (req.file) {
-      await fs.unlink(req.file.path).catch(console.error);
-    }
-    res.status(500).json({ error: 'Server error' });
+    next(error);
   }
 };
 
-exports.getDocument = async (req, res) => {
+exports.getDocument = async (req, res, next) => {
   try {
-    const { documentType } = req.params;
-    const user = await User.findById(req.user.userId);
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const document = user.documents.find(d => d.name === documentType);
-    if (!document || !document.filePath) {
+    const owner = req.user.userId;
+    const user = await User.findById(owner);
+    const doc = user?.documents.find(d => d.name === req.params.documentType);
+    if (!doc?.fileId) {
+      if (doc?.filePath) return res.status(410).json({ error: 'Legacy document needs re-upload' });
       return res.status(404).json({ error: 'Document not found' });
     }
 
-    // Stream the file
-    res.sendFile(document.filePath, { root: '.' });
+    const file = await DocumentFile.findOne({ _id: doc.fileId, owner });
+    if (!file) return res.status(404).json({ error: 'Document not found' });
+    if (req.params.download) res.attachment(file.originalName);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.type(file.mimeType);
+    for (const chunk of file.chunks) res.write(chunk);
+    res.end();
   } catch (error) {
-    console.error('Get document error:', error);
-    res.status(500).json({ error: 'Server error' });
+    next(error);
   }
 };
 
@@ -296,13 +303,7 @@ exports.deleteProfile = async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Delete all uploaded documents
-    for (const doc of user.documents) {
-      if (doc.filePath) {
-        await fs.unlink(doc.filePath).catch(console.error);
-      }
-    }
-
+    await DocumentFile.deleteMany({ owner: user._id });
     await user.deleteOne();
     res.clearCookie('token');
     res.json({ message: 'Profile deleted successfully' });
@@ -335,51 +336,6 @@ exports.getAllApplications = async (req, res) => {
     res.json(applications);
   } catch (error) {
     console.error('Get applications error:', error);
-    res.status(500).json({ error: 'Server error' });
-  }
-};
-
-// Get a specific document
-exports.viewDocument = async (req, res) => {
-  try {
-    const { documentName } = req.params;
-    const user = await User.findById(req.user.userId);
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const document = user.documents.find(doc => doc.name === documentName);
-    if (!document || !document.filePath) {
-      return res.status(404).json({ error: 'Document not found' });
-    }
-
-    // Stream the file
-    res.sendFile(document.filePath, { root: '.' });
-  } catch (error) {
-    console.error('View document error:', error);
-    res.status(500).json({ error: 'Server error' });
-  }
-};
-
-// Download document
-exports.downloadDocument = async (req, res) => {
-  try {
-    const { documentName } = req.params;
-    const user = await User.findById(req.user.userId);
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const document = user.documents.find(doc => doc.name === documentName);
-    if (!document || !document.filePath) {
-      return res.status(404).json({ error: 'Document not found' });
-    }
-
-    res.download(document.filePath, document.originalName);
-  } catch (error) {
-    console.error('Download document error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 };

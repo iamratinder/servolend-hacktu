@@ -80,7 +80,7 @@ const UserAnalysis = () => {
           creditScore: userData.creditScore,
         };
 
-        const analysisResponse = await fetch('https://servolend-analysis.onrender.com/analyse', {
+        const analysisResponse = await fetch('/api/user/analyse', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

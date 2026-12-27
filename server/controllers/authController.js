@@ -8,14 +8,11 @@ const createToken = (userId) => {
   });
 };
 
-const setTokenCookie = (res, token) => {
-  res.cookie('token', token, {
-    httpOnly: true,
-    secure: true, // Always use secure in production
-    sameSite: 'none', // Important for cross-domain
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    domain: process.env.NODE_ENV === 'production' ? '.onrender.com' : 'localhost'
-  });
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL),
+  sameSite: 'lax',
+  path: '/',
 };
 
 exports.googleAuth = async (req, res) => {
@@ -46,7 +43,7 @@ exports.googleAuth = async (req, res) => {
 
     // Create JWT token
     const jwtToken = createToken(user._id);
-    setTokenCookie(res, jwtToken);
+    res.cookie('token', jwtToken, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 });
 
     res.json({
       user: {
@@ -59,18 +56,12 @@ exports.googleAuth = async (req, res) => {
     });
   } catch (error) {
     console.error('Google auth error:', error);
-    res.status(500).json({ error: 'Authentication failed', details: error.message });
+    res.status(500).json({ error: 'Authentication failed' });
   }
 };
 
 exports.logout = (req, res) => {
-  res.clearCookie('token', {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    path: '/',
-    domain: process.env.NODE_ENV === 'production' ? '.onrender.com' : 'localhost'
-  });
+  res.clearCookie('token', cookieOptions);
   res.json({ message: 'Logged out successfully' });
 };
 

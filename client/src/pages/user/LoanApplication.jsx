@@ -179,7 +179,7 @@ const LoanEligibilityForm = () => {
         loan_percent_income: calculatedPercentIncome,
       };
 
-      const eligibilityResponse = await fetch('https://deploy-api-17es.onrender.com/predict', {
+      const eligibilityResponse = await fetch('/api/user/predict', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestData),

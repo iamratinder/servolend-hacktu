@@ -1,12 +1,11 @@
 // client/src/services/api.js
-const BASE_URL = process.env.NODE_ENV === 'production'
-  ? 'https://servolend-server.onrender.com/api'
-  : 'http://localhost:3000/api';
+const BASE_URL = '/api';
+const CHUNK_SIZE = 4 * 1024 * 1024;
 
 const handleResponse = async (response) => {
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.message || 'API request failed');
+    throw new Error(error.error || error.message || 'API request failed');
   }
   return response.json();
 };
@@ -68,16 +67,23 @@ export const api = {
   },
   // Upload document
   uploadDocument: async (documentType, file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('documentType', documentType);
-
-    const response = await fetch(`${BASE_URL}/user/documents/upload`, {
-      method: 'POST',
-      credentials: 'include',
-      body: formData
-    });
-    return handleResponse(response);
+    // Keep each multipart request below Vercel's 4.5 MB function limit.
+    if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('Invalid file size');
+    let result;
+    for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
+      const body = new FormData();
+      body.append('file', file.slice(offset, offset + CHUNK_SIZE, file.type), file.name);
+      body.append('documentType', documentType);
+      body.append('size', file.size);
+      body.append('offset', offset);
+      if (offset) body.append('uploadId', result.uploadId);
+      result = await handleResponse(await fetch(`${BASE_URL}/user/documents/upload`, {
+        method: 'POST',
+        credentials: 'include',
+        body,
+      }));
+    }
+    return result;
   },
 
   // Get application documents

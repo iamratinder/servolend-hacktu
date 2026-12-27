@@ -1,0 +1,10 @@
+**/.env*
+**/node_modules/
+**/dist/
+**/uploads/
+**/*.log
+.github/
+client_mobile/
+ml-services/
+model/
+server/tests/

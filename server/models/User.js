@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({
+  role: { type: String, enum: ['ADMIN', 'LOAN_OFFICER', 'USER'] },
   // Existing fields
   googleId: {
     type: String,
@@ -76,7 +77,8 @@ const userSchema = new mongoose.Schema({
       type: Date,
       default: Date.now
     },
-    filePath: String,
+    filePath: String, // Legacy Render metadata only
+    fileId: mongoose.Schema.Types.ObjectId,
     originalName: String,
     mimeType: String,
     size: Number,

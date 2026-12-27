@@ -40,7 +40,7 @@
 [![Google Auth](https://img.shields.io/badge/Google_Auth-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/identity)
 [![Axios](https://img.shields.io/badge/Axios-5A29E4?style=for-the-badge&logo=axios&logoColor=white)](https://axios-http.com/)
 [![Postman](https://img.shields.io/badge/Postman-FF6C37?style=for-the-badge&logo=postman&logoColor=white)](https://www.postman.com/)
-[![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://render.com/)
+[![Vercel](https://img.shields.io/badge/Vercel-000?style=for-the-badge&logo=vercel&logoColor=white)](https://servolend-ai.vercel.app)
 [![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/)
 [![Notion](https://img.shields.io/badge/Notion-000000?style=for-the-badge&logo=notion&logoColor=white)](https://www.notion.so/)
 
@@ -88,7 +88,7 @@ chahatkesh-servolend-hacktu/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 16+
+- Node.js 24 LTS
 - Flutter SDK
 - Python 3.8+
 - npm
@@ -127,16 +127,28 @@ flutter pub get
 ```env
 # Server
 PORT=3000
+CLIENT_URL=http://localhost:5173
 MONGODB_URI=mongodb_url
 JWT_SECRET=your_random_secret
 GOOGLE_CLIENT_ID=google_client_id
-GOOGLE_CLIENT_SECRET=google_client_secret
 NODE_ENV=development
+PREDICTION_URL=https://deploy-api-17es.onrender.com/predict
+ANALYSIS_URL=https://servolend-analysis.onrender.com/analyse
 
 # Client
-VITE_API_URL=http://localhost:3000/
 VITE_GOOGLE_CLIENT_ID=google_client_id
 ```
+
+## Production deployment
+
+The [web app](https://servolend-ai.vercel.app) and Express API share one Vercel project, `servolend-ai`, rooted at the repository root. Vite proxies `/api` locally. In production, `vercel.json` serves `client/dist`, routes `/api/*` and `/health` to `api/index.js`, and falls back to the SPA for client routes.
+
+- [GitHub Actions](https://github.com/chahatkesh/servolend-hacktu/actions/workflows/production.yml) installs both lockfiles, tests the API and builds the SPA for PRs and pushes to `main`. Only successful `main` runs can deploy. The `vercel-production` environment needs `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables and a project-scoped `VERCEL_TOKEN` secret. Without the token the workflow reports a skipped release. Run **Run workflow** on `main` after setting it. Keep Vercel Git auto-deploy off.
+- Set the above variables in Vercel Production except `PORT` and `NODE_ENV`. Set `CLIENT_URL` to `https://servolend-ai.vercel.app`. Store `MONGODB_URI` and `JWT_SECRET` as sensitive variables. The two Google IDs must match. Add the exact `CLIENT_URL` to the OAuth client's **Authorized JavaScript origins**. Never put private keys in `VITE_*`.
+- From a clean, tested checkout linked with `vercel link --project servolend-ai`, manual release is `vercel deploy --prod --env DEPLOY_REVISION=$(git rev-parse HEAD)`. Verify with `node .github/smoke.mjs "$(git rev-parse HEAD)"`. `/health` is liveness; `/api/ready` checks the database connection. To roll back, promote a known-good deployment with `vercel promote <deployment-url>`.
+- New documents arrive in 4 MiB chunks and are stored separately from user profiles in MongoDB. Incomplete uploads expire. Legacy Render disk files **are not copied**; recover them from the old service or request re-upload before retiring it.
+- The two FastAPI services remain independent upstreams; the authenticated API forwards JSON without forwarding browser cookies. The Flutter build still has its own Render addresses. Neither mobile releases nor model training are part of this workflow.
+- The existing demo admin login is client-side only. Listing borrowers or applications requires a real authenticated account with `role: ADMIN` in MongoDB. Do not treat demo sign-in or model scores as production lending controls.
 
 ## 🎯 Running the Application
 
@@ -198,7 +210,7 @@ flutter run
 
 Need help? Reach out to us:
 - 📧 Email: ckesharwani4@gmail.com
-- 🌐 Website: https://servolend-ai.onrender.com
+- 🌐 Website: https://servolend-ai.vercel.app
 
 ---
 

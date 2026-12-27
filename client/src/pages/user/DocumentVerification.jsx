@@ -83,7 +83,7 @@ const DocumentVerification = () => {
     if (!file) return;
 
     // Validate file size
-    const maxSize = docType.includes('BANK_STATEMENT') ? 10 : 5;
+    const maxSize = ['BANK_STATEMENT', 'INCOME_PROOF'].includes(docType) ? 10 : 5;
     if (file.size > maxSize * 1024 * 1024) {
       setError(`File size exceeds ${maxSize}MB limit`);
       return;

@@ -1,5 +1,7 @@
 // client/src/services/auth.js
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+import { api } from './api';
+
+const API_URL = '/api';
 
 // Auth functions
 export const loginWithGoogle = async (credential) => {
@@ -150,29 +152,7 @@ export const updateProfile = async (profileData) => {
   }
 };
 
-export const uploadDocument = async (file, documentType) => {
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('documentType', documentType);
-
-    const response = await fetch(`${API_URL}/user/documents/upload`, {
-      method: 'POST',
-      credentials: 'include',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Failed to upload document');
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Document upload error:', error);
-    throw error;
-  }
-};
+export const uploadDocument = (file, documentType) => api.uploadDocument(documentType, file);
 
 export const updateCommunicationPreferences = async (preferences) => {
   try {
