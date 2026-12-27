@@ -78,9 +78,10 @@
 
 ```
 chahatkesh-servolend-hacktu/
+├── api/                 # Vercel entrypoints: Express and FastAPI
 ├── client/               # Web application (React with Vite)
 ├── client_mobile/       # Mobile application (Flutter)
-├── ml-services/         # Machine learning services
+├── ml-services/         # Legacy standalone services (not deployed)
 ├── model/              # ML model and datasets
 └── server/             # Backend server (Node.js)
 ```
@@ -90,7 +91,7 @@ chahatkesh-servolend-hacktu/
 ### Prerequisites
 - Node.js 24 LTS
 - Flutter SDK
-- Python 3.8+
+- Python 3.12 (for inference); macOS also needs OpenMP (`brew install libomp`)
 - npm
 
 ### Step-by-Step Installation
@@ -132,8 +133,9 @@ MONGODB_URI=mongodb_url
 JWT_SECRET=your_random_secret
 GOOGLE_CLIENT_ID=google_client_id
 NODE_ENV=development
-PREDICTION_URL=https://deploy-api-17es.onrender.com/predict
-ANALYSIS_URL=https://servolend-analysis.onrender.com/analyse
+PREDICTION_URL=http://127.0.0.1:8000/api/ml/predict
+ANALYSIS_URL=http://127.0.0.1:8000/api/ml/analyse
+ML_SERVICE_TOKEN=generate_a_random_local_secret
 
 # Client
 VITE_GOOGLE_CLIENT_ID=google_client_id
@@ -141,16 +143,30 @@ VITE_GOOGLE_CLIENT_ID=google_client_id
 
 ## Production deployment
 
-The [web app](https://servolend-ai.vercel.app) and Express API share one Vercel project, `servolend-ai`, rooted at the repository root. Vite proxies `/api` locally. In production, `vercel.json` serves `client/dist`, routes `/api/*` and `/health` to `api/index.js`, and falls back to the SPA for client routes.
+The [web app](https://servolend-ai.vercel.app), Express API and Python ML function share one Vercel project, `servolend-ai`, rooted at the repository root. Vite proxies `/api` locally. In production, `vercel.json` serves `client/dist`, routes `/api/ml/*` to `api/ml.py`, other `/api/*` and `/health` requests to `api/index.js`, and falls back to the SPA for client routes.
 
 - [GitHub Actions](https://github.com/chahatkesh/servolend-hacktu/actions/workflows/production.yml) installs both lockfiles, tests the API and builds the SPA for PRs and pushes to `main`. Only successful `main` runs can deploy. The `vercel-production` environment needs `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables and a project-scoped `VERCEL_TOKEN` secret. Without the token the workflow reports a skipped release. Run **Run workflow** on `main` after setting it. Keep Vercel Git auto-deploy off.
-- Set the above variables in Vercel Production except `PORT` and `NODE_ENV`. Set `CLIENT_URL` to `https://servolend-ai.vercel.app`. Store `MONGODB_URI` and `JWT_SECRET` as sensitive variables. The two Google IDs must match. Add the exact `CLIENT_URL` to the OAuth client's **Authorized JavaScript origins**. Never put private keys in `VITE_*`.
+- Set the above variables in Vercel Production except `PORT` and `NODE_ENV`. Set `CLIENT_URL` to `https://servolend-ai.vercel.app`. Use this same origin for `PREDICTION_URL` (`/api/ml/predict`) and `ANALYSIS_URL` (`/api/ml/analyse`), including the full URL in each variable. Store `MONGODB_URI`, `JWT_SECRET` and a separate random `ML_SERVICE_TOKEN` as sensitive variables. The two Google IDs must match. Add the exact `CLIENT_URL` to the OAuth client's **Authorized JavaScript origins**. Never put private keys in `VITE_*`.
 - From a clean, tested checkout linked with `vercel link --project servolend-ai`, manual release is `vercel deploy --prod --env DEPLOY_REVISION=$(git rev-parse HEAD)`. Verify with `node .github/smoke.mjs "$(git rev-parse HEAD)"`. `/health` is liveness; `/api/ready` checks the database connection. To roll back, promote a known-good deployment with `vercel promote <deployment-url>`.
 - New documents arrive in 4 MiB chunks and are stored separately from user profiles in MongoDB. Incomplete uploads expire. Legacy Render disk files **are not copied**; recover them from the old service or request re-upload before retiring it.
-- The two FastAPI services remain independent upstreams; the authenticated API forwards JSON without forwarding browser cookies. The Flutter build still has its own Render addresses. Neither mobile releases nor model training are part of this workflow.
+- Web and mobile clients use the authenticated `/api/user/predict` and `/api/user/analyse` routes. Only Express calls the private `/api/ml/*` routes. Both use the same CPU classifier and scaler, without the training CSV or notebook. Analysis uses Gemini through Vercel AI Gateway with the deployment's OIDC identity and consumes AI credits. Override `ANALYSIS_MODEL` to choose another compatible model. No Google OAuth secret or personal Vercel token belongs in the Python runtime.
+- AI Gateway may require team billing verification even for free credits. If the gateway denies access, analysis returns HTTP 503 while prediction remains independent. The live smoke checks verify authentication, not successful paid completions.
+- Tests compare synthetic predictions with the former service. This checks migration parity, not model validity: the notebook and deployed model feature mappings differ. Do not use these scores for real credit decisions.
+- Flutter defaults to the Vercel origin and accepts `--dart-define=API_ORIGIN=https://your-domain`. Existing installations require a new build and sign-in. Neither mobile releases nor model training are part of this workflow.
 - The existing demo admin login is client-side only. Listing borrowers or applications requires a real authenticated account with `role: ADMIN` in MongoDB. Do not treat demo sign-in or model scores as production lending controls.
 
 ## 🎯 Running the Application
+
+### Python inference and analysis
+From the repository root, in a separate terminal, export the same local `ML_SERVICE_TOKEN` as in `server/.env`. For local Gemini calls only, also export `AI_GATEWAY_API_KEY` or a development `VERCEL_OIDC_TOKEN`. Tests do not require credentials.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt uvicorn
+python -m unittest discover -s tests -v
+python -m uvicorn api.ml:app --port 8000
+```
 
 ### Web Application
 ```bash

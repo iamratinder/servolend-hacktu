@@ -5,7 +5,7 @@ import 'package:servolend_ai/pages/google_sign_in.dart';
 class MyDrawer extends StatelessWidget {
   Future<void> logoutNow() async {
     await fetch(
-      "https://servolend-server.onrender.com/api/auth/logout",
+      "auth/logout",
       {},
       "POST",
     );

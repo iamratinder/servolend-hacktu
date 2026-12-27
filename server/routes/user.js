@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const passport = require('passport');
 const multer = require('multer');
+const { rateLimit } = require('express-rate-limit');
 const userController = require('../controllers/userController');
 const mlController = require('../controllers/mlController');
 const { isAdmin } = require('../middleware/auth');
@@ -67,7 +68,12 @@ router.put('/documents/status', userController.updateDocumentStatus);
 
 // Loan application routes
 router.post('/predict', mlController.predict);
-router.post('/analyse', mlController.analyse);
+router.post('/analyse', rateLimit({
+  windowMs: 60_000,
+  limit: 5,
+  keyGenerator: req => String(req.user.userId),
+  message: { error: 'Too many analysis requests. Try again in a minute.' },
+}), mlController.analyse);
 router.get('/loan-application', userController.getLoanApplication);
 router.put('/loan-application', userController.updateLoanApplication);
 

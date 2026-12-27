@@ -26,3 +26,15 @@ if (revision) assert.equal(ready.revision, revision);
 await check('/api/auth/status', 401);
 await check('/api/user/profile', 401);
 await check('/api/unknown', 404, 'application/json');
+for (const operation of ['predict', 'analyse']) {
+  for (const route of ['user', 'ml']) {
+    const path = `/api/${route}/${operation}`;
+    const response = await fetch(new URL(path, origin), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      signal: AbortSignal.timeout(30000),
+    });
+    assert.equal(response.status, 401, `${path} expected authentication, got ${response.status}`);
+    if (route === 'ml') assert.equal((await response.json()).detail, 'Unauthorized');
+    console.log(path, response.status);
+  }
+}

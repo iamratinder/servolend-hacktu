@@ -37,8 +37,6 @@ class _HomePageState extends State<HomePage> {
     final prefs = await SharedPreferences.getInstance();
     final accountJson = prefs.getString('account');
     if (accountJson != null) {
-      print("DATA RETRIEVED");
-      print(accountJson);
       final account = jsonDecode(accountJson) as Map<String, dynamic>;
       setState(() {
         profile = account["user"] as Map<String, dynamic>;
@@ -47,10 +45,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> retrieveData() async {
-    final Map<String, dynamic> response = await fetch(
-        "https://servolend-server.onrender.com/api/user/profile", {}, "GET");
+    final Map<String, dynamic> response = await fetch("user/profile", {}, "GET");
     if (response.isNotEmpty) {
-      print(jsonEncode(response));
       setState(() {
         fetchedProfile = response;
       });
@@ -67,7 +63,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> saveNewData() async {
     await fetch(
-      "https://servolend-server.onrender.com/api/user/profile",
+      "user/profile",
       {
         "name": fullNameController.text,
         "phone": phoneController.text,

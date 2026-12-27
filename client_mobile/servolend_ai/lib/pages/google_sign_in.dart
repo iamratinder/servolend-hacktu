@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:http/http.dart' as http;
 import 'package:servolend_ai/helpers/fetch.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,35 +47,15 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen>
   Future<void> getLoginState() async {
     print("PREPARING AUTO LOGIN");
     final response = await fetch(
-      "https://servolend-server.onrender.com/api/auth/status",
+      "auth/status",
       {},
       "GET",
     );
     if (response != null) {
       print("RESPONSE HAS COME");
-      print(jsonEncode(response));
       saveInfo(response);
       // ignore: use_build_context_synchronously
       Navigator.pushNamedAndRemoveUntil(context, '/home', (Route<dynamic> route) => false);
-    }
-  }
-
-  Future<void> sendPostRequest(String v) async {
-    final url = Uri.parse(
-        "https://servolend-server.onrender.com/api/auth/google"); // API endpoint
-    final headers = {"Content-Type": "application/json"}; // Set headers
-    final body = jsonEncode({"credential": v}); // JSON-encoded body
-
-    try {
-      final response = await http.post(url, headers: headers, body: body);
-
-      if (response.statusCode == 200) {
-        print("Success: ${response.body}");
-      } else {
-        print("Failed with status code: ${response.statusCode}");
-      }
-    } catch (e) {
-      print("Error: $e");
     }
   }
 
@@ -104,15 +83,12 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen>
           "accessToken": googleAuth.accessToken ?? "",
         };
 
-        debugPrint("CREDENTIALS: ${jsonEncode(credentials['idToken'])}");
-        print("SENDING FETCH");
         final response = await fetch(
-          "https://servolend-server.onrender.com/api/auth/google",
+          "auth/google",
           {"credential": credentials['idToken']},
           "POST",
         );
         if (response != null) {
-          print(jsonEncode(response));
           saveInfo(response);
             Navigator.pushNamedAndRemoveUntil(context, '/home', (Route<dynamic> route) => false);
         }

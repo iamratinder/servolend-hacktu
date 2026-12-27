@@ -5,9 +5,14 @@
   "buildCommand": "npm run build --prefix client",
   "outputDirectory": "client/dist",
   "functions": {
-    "api/index.js": { "maxDuration": 180 }
+    "api/index.js": { "maxDuration": 180 },
+    "api/ml.py": {
+      "maxDuration": 120,
+      "excludeFiles": "{client/**,server/**,client_mobile/**,ml-services/**,tests/**,.venv/**}"
+    }
   },
   "rewrites": [
+    { "source": "/api/ml/:path*", "destination": "/api/ml" },
     { "source": "/api/:path*", "destination": "/api" },
     { "source": "/health", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }

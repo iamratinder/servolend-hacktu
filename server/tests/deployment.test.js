@@ -8,7 +8,9 @@ mongoose.set('autoIndex', false);
 mongoose.set('bufferCommands', false);
 process.env.JWT_SECRET = 'test-only';
 process.env.VERCEL = '1';
-process.env.PREDICTION_URL = 'https://prediction.example/predict';
+process.env.CLIENT_URL = 'https://app.example';
+process.env.PREDICTION_URL = 'https://app.example/api/ml/predict';
+process.env.ML_SERVICE_TOKEN = 'mock-internal-token';
 jest.mock('../config/database', () => jest.fn().mockResolvedValue(undefined));
 
 const app = require('../../api/index');
@@ -55,8 +57,19 @@ test('ML forwarding does not send cookies or accept failed predictions', async (
   ).mockResolvedValueOnce(Response.json({ error: 'unavailable' }));
   const predict = () => request(app).post('/api/user/predict').set('Cookie', session).send({ age: 30 });
   await predict().expect(200);
-  expect(fetch.mock.calls[0][1].headers).toEqual({ 'Content-Type': 'application/json' });
+  expect(fetch.mock.calls[0][1].headers).toEqual({
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer mock-internal-token',
+  });
   await predict().expect(502);
+});
+
+test('a stale Render URL cannot receive service credentials', async () => {
+  jest.spyOn(User, 'findById').mockResolvedValue({ _id: id });
+  const fetch = jest.spyOn(global, 'fetch');
+  process.env.ANALYSIS_URL = 'https://legacy.example/analyse';
+  await request(app).post('/api/user/analyse').set('Cookie', session).send({}).expect(503);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test('large uploads publish metadata only after the last owner-scoped chunk', async () => {

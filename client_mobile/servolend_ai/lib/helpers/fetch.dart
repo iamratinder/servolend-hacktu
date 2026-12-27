@@ -2,6 +2,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+const apiOrigin = String.fromEnvironment(
+  'API_ORIGIN',
+  defaultValue: 'https://servolend-ai.vercel.app',
+);
+
 String _encodeQueryParameters(Map<String, dynamic> params) {
   return params.entries
       .map((e) =>
@@ -10,12 +15,13 @@ String _encodeQueryParameters(Map<String, dynamic> params) {
 }
 
 Future<dynamic> fetch(
-    String url, Map<String, dynamic> jsonData, String method) async {
+    String path, Map<String, dynamic> jsonData, String method) async {
   SharedPreferences prefs = await SharedPreferences.getInstance();
 
-  final uri = Uri.parse(url);
+  final uri = Uri.parse('$apiOrigin/api/$path');
   final client = http.Client();
-  final cookiesString = prefs.getString("cookies");
+  final cookieKey = 'cookies:${uri.origin}';
+  final cookiesString = prefs.getString(cookieKey);
   final Map<String, dynamic> cookies = cookiesString != null ? jsonDecode(cookiesString) : {};
 
   http.Response response;
@@ -42,13 +48,13 @@ Future<dynamic> fetch(
     );
   } else {
     final queryString = _encodeQueryParameters(jsonData);
-    final uriWithQuery = Uri.parse('$url?$queryString');
+    final uriWithQuery = uri.replace(query: queryString);
     response = await client.get(
       uriWithQuery,
       headers: headers,
     );
   }
-  print(response.statusCode);
+  client.close();
   if (response.statusCode == 200) {
     // Save cookies from response
     final setCookie = response.headers['set-cookie'];
@@ -61,9 +67,7 @@ Future<dynamic> fetch(
           cookieMap[parts[0].trim()] = parts[1].trim();
         }
       }
-      prefs.setString("cookies", jsonEncode(cookieMap));
-      // You can now use cookieMap as needed
-      print('Received cookies: $cookieMap');
+      await prefs.setString(cookieKey, jsonEncode(cookieMap));
     }
     return jsonDecode(response.body);
   } else {

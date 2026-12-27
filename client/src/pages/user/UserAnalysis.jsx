@@ -88,6 +88,9 @@ const UserAnalysis = () => {
           body: JSON.stringify(analysisPayload),
         });
 
+        if (analysisResponse.status === 503) {
+          throw new Error('AI analysis is currently unavailable. You can still check your loan eligibility.');
+        }
         if (!analysisResponse.ok) {
           throw new Error('Failed to fetch analysis');
         }

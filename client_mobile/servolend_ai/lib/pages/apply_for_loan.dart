@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:pie_chart/pie_chart.dart';
@@ -34,12 +33,11 @@ class _ApplyForLoanState extends State<ApplyForLoan> {
 
   Future<void> fetchStuff() async {
     final Map<String, dynamic> response = await fetch(
-      "https://servolend-server.onrender.com/api/user/profile",
+      "user/profile",
       {},
       "GET",
     );
     if (response.isNotEmpty) {
-      print(jsonEncode(response));
       setState(() {
         fetchedData = response;
       });
@@ -389,25 +387,18 @@ class _Page3State extends State<Page3> {
           widget.personalDetails['annualIncome'],
       'cred_hist_len': widget.personalDetails['creditHistoryLength'],
     };
-    print("FINAL CONFIG");
-    print(jsonEncode(finalObject));
     getData();
   }
 
   Future<void> getData() async {
     await fetch(
-      "https://servolend-server.onrender.com/api/user/loan-application",
+      "user/loan-application",
       finalObject,
       "PUT",
     );
     await Future.delayed(const Duration(seconds: 1));
-    // print("UPDATE REQ SENT");
-    // if (f.isNotEmpty) {
-    //   print("UPDATE RES RECIEVED");
-    //   print(jsonEncode(f));
-    // }
     final Map<String, dynamic> res = await fetch(
-      'https://deploy-api-17es.onrender.com/predict',
+      'user/predict',
       finalObject,
       "post",
     );
