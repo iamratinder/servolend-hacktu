@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 
 mongoose.set('autoCreate', false);
 mongoose.set('autoIndex', false);
+mongoose.set('bufferCommands', false);
 process.env.JWT_SECRET = 'test-only';
 process.env.VERCEL = '1';
 process.env.PREDICTION_URL = 'https://prediction.example/predict';
