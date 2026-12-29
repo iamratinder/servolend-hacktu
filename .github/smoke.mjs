@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-const origin = process.env.SMOKE_ORIGIN || 'https://servolend-ai.vercel.app';
+const origin = process.env.SMOKE_ORIGIN || 'https://servolendai.vercel.app';
 const revision = process.argv[2];
 async function check(path, status, type = '') {
   const response = await fetch(new URL(path, origin), {
