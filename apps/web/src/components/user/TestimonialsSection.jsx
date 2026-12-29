@@ -27,7 +27,6 @@ const testimonials = [
     company: "Future Finance",
     image: "https://ysm-res.cloudinary.com/image/upload/c_limit,f_auto,h_2400,q_auto,w_1600/v1/yms/prod/332e5c7d-9008-4f8e-bf5d-65898c39b60f",
     rating: 5,
-    companyLogo: "https://pre-logo.com/data/img/fu-fi-6.jpg",
     stats: {
       accuracy: "99%",
       speed: "5x"
@@ -131,14 +130,20 @@ const TestimonialsSection = () => {
 
                   <div className="relative z-10">
                     <div className="flex justify-center mb-8">
-                      <motion.img
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: 0.2 }}
-                        src={testimonials[currentIndex].companyLogo}
-                        alt={testimonials[currentIndex].company}
-                        className="h-12 object-contain"
-                      />
+                      {testimonials[currentIndex].companyLogo ? (
+                        <motion.img
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ delay: 0.2 }}
+                          src={testimonials[currentIndex].companyLogo}
+                          alt={testimonials[currentIndex].company}
+                          className="h-12 object-contain"
+                        />
+                      ) : (
+                        <p className="text-xl font-semibold text-gray-700">
+                          {testimonials[currentIndex].company}
+                        </p>
+                      )}
                     </div>
 
                     <motion.p

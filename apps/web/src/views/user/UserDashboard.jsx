@@ -75,7 +75,11 @@ const UserDashboard = () => {
   }
 
   const documentStats = getDocumentStats(dashboardData?.documents);
-  const riskLevel = getRiskLevel(dashboardData?.loanApplication?.eligibilityScore.toFixed(2) || 0);
+  const eligibilityScore = dashboardData?.loanApplication?.eligibilityScore;
+  const hasEligibilityScore = typeof eligibilityScore === 'number' && Number.isFinite(eligibilityScore);
+  const riskLevel = hasEligibilityScore
+    ? getRiskLevel(eligibilityScore)
+    : { level: 'Not scored', color: 'text-gray-500' };
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
@@ -84,8 +88,8 @@ const UserDashboard = () => {
         <StatCard
           icon={TrendingUp}
           label="Eligibility Score"
-          value={`${dashboardData?.loanApplication?.eligibilityScore.toFixed(2) || 0}%`}
-          subValue="Predicted by ServoLend"
+          value={hasEligibilityScore ? `${eligibilityScore.toFixed(2)}%` : 'Not scored'}
+          subValue={hasEligibilityScore ? 'Predicted by ServoLend' : 'Complete an application to get an estimate'}
           color="bg-blue-500"
         />
         <StatCard
